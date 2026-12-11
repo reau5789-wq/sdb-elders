@@ -1,0 +1,18 @@
+{
+  "name": "서울동북노회장로회",
+  "short_name": "동북노회장로회",
+  "description": "서울동북노회 장로회 회원 전용 앱 — 공지, 게시판, 일정, 회원 명부, 자료실",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b166e",
+  "theme_color": "#0b166e",
+  "categories": ["social", "lifestyle"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

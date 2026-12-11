@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b166e">
+<meta name="description" content="서울동북노회 장로회 회원 전용 앱 — 공지, 게시판, 일정, 회원 명부, 자료실">
+<title>서울동북노회장로회</title>
+<meta name="claude:search" content="교회 노회 장로회 회원 전용 모바일 앱의 체험판입니다. 공지, 나눔·기도제목·경조사 게시판, 모임 일정과 참석 표시, 시찰별 회원 명부와 소속교회, 유튜브 설교, 자료실, 관리자 화면이 있습니다. 남색과 금색 로고가 있는 큰 글씨 휴대폰 화면입니다.">
+
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" as="image" href="icons/logo.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app"><div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(160deg,#0b166e,#1d2f94);color:#fff;font-family:'Noto Sans KR',sans-serif"><img src="icons/logo.png" alt="서울동북노회장로회 로고" width="120" style="filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))"><b style="font-size:22px">서울동북노회장로회</b><span style="opacity:.85">불러오는 중입니다…</span></div></div>
+<script src="js/config.js"></script>
+<script src="js/churches.js"></script>
+<!-- 실제 운영(mode:'live')일 때만 Firebase를 불러옵니다 -->
+<script>
+  if (APP_CONFIG.mode === 'live' && APP_CONFIG.firebase.apiKey) {
+    ['firebase-app-compat','firebase-auth-compat','firebase-firestore-compat'].forEach(n =>
+      document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/' + n + '.js"><\/script>'));
+  }
+</script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

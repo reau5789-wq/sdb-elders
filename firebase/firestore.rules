@@ -1,0 +1,67 @@
+rules_version = '2';
+// 가화시찰장로회 Firestore 보안 규칙
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /orgs/{oid} {
+
+      function signedIn() { return request.auth != null; }
+      function isOwner() { return signedIn() && request.auth.token.email == 'reau5789@gmail.com' && request.auth.token.email_verified == true; }
+      function meDoc() { return get(/databases/$(database)/documents/orgs/$(oid)/members/$(request.auth.uid)); }
+      function isMember() { return signedIn() && exists(/databases/$(database)/documents/orgs/$(oid)/members/$(request.auth.uid)) && meDoc().data.status == 'approved'; }
+      function isAdmin() { return isMember() && meDoc().data.admin == true; }
+      function mine() { return signedIn() && resource.data.uid == request.auth.uid; }
+      function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+      match /members/{uid} {
+        allow read: if isMember() || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid && (
+                          (request.resource.data.status == 'pending' && request.resource.data.admin == false)
+                       || (isOwner() && request.resource.data.status == 'approved' && request.resource.data.admin == true));
+        allow update: if isAdmin()
+                      || (signedIn() && request.auth.uid == uid && onlyChanged(['name', 'type', 'phone']));
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      }
+
+      match /notices/{id} { allow read: if isMember(); allow write: if isAdmin(); }
+      match /files/{id}   { allow read: if isMember(); allow write: if isAdmin(); }
+      match /youtube/{id} { allow read: if isMember(); allow write: if isAdmin(); }
+
+      match /events/{id} {
+        allow read: if isMember();
+        allow create, delete: if isAdmin();
+        allow update: if isAdmin()
+                      || (isMember() && onlyChanged(['attend'])
+                          && request.resource.data.attend.diff(resource.data.attend).affectedKeys().hasOnly([request.auth.uid]));
+      }
+
+      match /posts/{id} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.uid == request.auth.uid;
+        allow update: if (isMember() && mine() && request.resource.data.uid == resource.data.uid)
+                      || (isMember() && onlyChanged(['commentCount']))
+                      || isAdmin();
+        allow delete: if isAdmin() || (isMember() && mine());
+      }
+
+      match /photos/{id} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.uid == request.auth.uid && request.resource.data.src.size() < 700000;
+        allow delete: if isAdmin() || (isMember() && mine());
+      }
+
+      match /comments/{id} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.uid == request.auth.uid;
+        allow update: if isMember() && mine() && onlyChanged(['body', 'updatedAt']);
+        allow delete: if isAdmin() || (isMember() && mine());
+      }
+
+      match /notifications/{id} {
+        allow read: if isMember();
+        allow create: if signedIn();
+        allow update: if isMember() && onlyChanged(['readBy']);
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}

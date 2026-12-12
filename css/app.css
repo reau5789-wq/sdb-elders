@@ -268,3 +268,10 @@ html.fs-l{--fs:20px} html.fs-xl{--fs:22px}
 .seg.scroll button{flex:0 0 auto;padding:0 14px}
 .seg.scroll button{flex:1 0 auto;padding:0 9px}
 .mem .t,.mem .s{display:block}
+
+/* 앱으로 열기 안내 */
+.card.gate{text-align:left;line-height:1.7}
+.card.gate p{margin:0 0 10px}
+.card.gate .btn{margin-top:4px}
+.steps{margin:0;padding-left:22px}
+.steps li{margin:6px 0}

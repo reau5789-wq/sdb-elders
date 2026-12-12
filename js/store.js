@@ -106,7 +106,7 @@
 
       /* 공지 */
       async listNotices() { return db.notices.slice().sort(noticeSort); },
-      async addNotice(n) { const x = {...n, id: newId(), author: me().name, createdAt: nowIso()}; db.notices.unshift(x); notify('*', (n.urgent ? '[긴급] ' : '') + '새 공지', n.title, 'notice/' + x.id); save(); return x; },
+      async addNotice(n) { const x = {...n, id: newId(), author: '관리자', createdAt: nowIso()}; db.notices.unshift(x); notify('*', (n.urgent ? '[긴급] ' : '') + '새 공지', n.title, 'notice/' + x.id); save(); return x; },
       async updateNotice(id, patch) { const n = db.notices.find(x => x.id === id); if (n) Object.assign(n, patch, {updatedAt: nowIso()}); save(); },
       async deleteNotice(id) { db.notices = db.notices.filter(n => n.id !== id); save(); },
 
@@ -236,7 +236,7 @@
 
       async listNotices() { return (await list(col('notices').orderBy('createdAt', 'desc').limit(100))).sort(noticeSort); },
       async addNotice(n) {
-        const x = {...n, author: me.name, createdAt: nowIso()};
+        const x = {...n, author: '관리자', createdAt: nowIso()};
         const ref = await col('notices').add(x);
         await notify('*', (n.urgent ? '[긴급] ' : '') + '새 공지', n.title, 'notice/' + ref.id);
         return {id: ref.id, ...x};

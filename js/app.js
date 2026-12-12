@@ -116,6 +116,57 @@
     });
   }
 
+  /* ---------- 앱으로 열기 안내 ----------
+     휴대폰 인터넷(웹)으로 열었을 때, 승인된 회원에게 설치된 앱으로 옮겨 가도록 안내합니다.
+     웹 화면이 설치된 앱을 스스로 열 수는 없어서(휴대폰 보안), 한 번에 설치하거나 아이콘을 누르도록 돕습니다. */
+  const UA = navigator.userAgent;
+  const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(UA));
+  const IS_PHONE = IS_IOS || /Android/i.test(UA);
+  const IS_KAKAO = /KAKAOTALK/i.test(UA);
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let installEvt = null, justInstalled = false;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+  window.addEventListener('appinstalled', () => { justInstalled = true; installEvt = null; });
+  const GATE_SKIP = 'app_gate_skip';
+  const needAppGate = () => IS_PHONE && !isStandalone() && !(() => { try { return sessionStorage.getItem(GATE_SKIP); } catch (e) { return false; } })();
+  async function viewUseApp() {
+    let installed = justInstalled;
+    try { if (!installed && navigator.getInstalledRelatedApps) installed = (await navigator.getInstalledRelatedApps()).length > 0; } catch (e) {}
+    const appIcon = `<b>${esc(C.appName)}</b> 아이콘`;
+    let main;
+    if (IS_KAKAO) main = `<p>지금은 <b>카카오톡 안</b>에서 보고 계십니다. 아래 버튼을 눌러 인터넷 앱으로 연 다음, 앱을 설치해 주세요.</p>
+        <a class="btn" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href.split('#')[0] + 'install.html')}">인터넷 앱으로 열기</a>`;
+    else if (installed) main = `<p>휴대폰에 앱이 <b>이미 설치되어 있습니다.</b></p>
+        <p>이 인터넷 화면은 닫으시고, 휴대폰 바탕화면의 ${appIcon}을 눌러 앱으로 여세요.${IS_IOS ? '' : ' 로그인은 그대로 되어 있습니다.'}</p>
+        ${IS_IOS ? '' : `<div class="note small">크롬 오른쪽 위 <b>⋮</b> 메뉴에 <b>'앱에서 열기'</b>가 보이면 그것을 눌러도 바로 앱으로 넘어갑니다.</div>`}`;
+    else if (installEvt) main = `<p>아래 버튼을 누르고 <b>[설치]</b>를 누르시면 휴대폰에 앱이 생깁니다.</p>
+        <button class="btn" data-install>📲 앱 설치하기</button>
+        <p class="small muted" style="margin-top:10px">설치가 끝나면 바탕화면의 ${appIcon}을 눌러 여세요. 로그인은 그대로 되어 있습니다.</p>`;
+    else if (IS_IOS) main = `<ol class="steps">
+          <li>꼭 <b>사파리(Safari)</b>에서 이 화면을 엽니다.</li>
+          <li>아래쪽 가운데 <b>공유 □↑</b> 버튼을 누릅니다.</li>
+          <li><b>홈 화면에 추가</b> → 오른쪽 위 <b>추가</b>를 누릅니다.</li>
+          <li>바탕화면의 ${appIcon}을 눌러 열고, <b>같은 방법으로 한 번 더 로그인</b>하시면 됩니다.</li></ol>`;
+    else main = `<p>크롬 오른쪽 위 <b>⋮</b> 메뉴에서 <b>'홈 화면에 추가'</b> 또는 <b>'앱 설치'</b>를 누르세요. (삼성 인터넷은 아래쪽 <b>≡</b> → <b>현재 페이지 추가 › 홈 화면</b>)</p>
+        <a class="btn line" href="install.html">설치 방법 자세히 보기</a>`;
+    $app.innerHTML = `
+      <div class="welcome">
+        <div style="font-size:44px;line-height:1;text-align:center">🎉</div>
+        <h1>${esc(me.name)} 장로님, 환영합니다</h1>
+        <p class="sub">가입이 승인되었습니다. 이제 <b>휴대폰 앱</b>으로 편하게 쓰세요.</p>
+        <div class="card gate">${main}</div>
+        <div class="tinylink" style="margin-top:14px"><button data-web style="font-size:14px;color:#7a8596">이번에는 인터넷 화면으로 볼게요</button></div>
+      </div>`;
+    const ins = $app.querySelector('[data-install]');
+    if (ins) ins.onclick = async () => {
+      installEvt.prompt();
+      const r = await installEvt.userChoice; installEvt = null;
+      if (r.outcome === 'accepted') { justInstalled = true; toast('설치되었습니다'); }
+      viewUseApp();
+    };
+    $app.querySelector('[data-web]').onclick = () => { try { sessionStorage.setItem(GATE_SKIP, '1'); } catch (e) {} route(); };
+  }
+
   /* ---------- 틀 ---------- */
   function frame({title, sub, back, tab, body, noTabs, fab, center}) {
     const tabs = [['home', '홈', 'home'], ['notices', '공지', 'news'], ['board', '게시판', 'chat'], ['calendar', '일정', 'cal'], ['members', '회원', 'people'], ['more', '더보기', 'more']];
@@ -331,7 +382,7 @@
       <div class="card article">
         ${n.pinned ? '<span class="pill gold">필독</span> ' : ''}${n.urgent ? '<span class="pill bad">긴급</span>' : ''}
         <h3>${esc(n.title)}</h3>
-        <div class="meta">${kdate(n.createdAt)} · ${esc(n.author || '관리자')}${n.updatedAt ? ' · 수정됨' : ''}</div>
+        <div class="meta">${kdate(n.createdAt)} · 관리자${n.updatedAt ? ' · 수정됨' : ''}</div>
         <div class="body">${esc(n.body)}</div>
         ${safeUrl(n.link) ? `<div class="btns"><a class="btn soft" href="${esc(n.link)}" target="_blank" rel="noopener">${ic('ext', 18)} 첨부 자료 열기</a></div>` : ''}
       </div>
@@ -771,13 +822,25 @@
       const admins = ok.filter(m => m.admin).length;
       body += `<div class="stat"><div><b>${ok.length}</b><span>승인 회원</span></div><div><b>${pend.length}</b><span>승인 대기</span></div><div><b>${admins}</b><span>관리자</span></div></div>
         <h2 class="sec">가입 승인 대기 ${pend.length}명</h2>
-        ${pend.map(m => `<div class="card" style="margin-bottom:8px"><b>${esc(m.name)} ${esc(m.type)}</b><div class="small muted">${esc(m.church)}교회 · ${esc(m.phone)} · ${kdt(m.createdAt)}</div>
+        ${pend.length ? '<p class="hint" style="margin:-4px 2px 10px">성함·휴대폰이 잘못 적혀 있으면 고친 뒤 [승인]을 누르세요. 고친 내용으로 저장됩니다.</p>' : ''}
+        ${pend.map(m => `<div class="card" style="margin-bottom:10px">
+          <div class="two"><div class="field" style="margin-bottom:8px"><label>성함</label><input class="input" data-pn="${m.id}" value="${esc(m.name)}"></div>
+          <div class="field" style="margin-bottom:8px"><label>휴대폰</label><input class="input" type="tel" inputmode="tel" data-pp="${m.id}" value="${esc(m.phone || '')}"></div></div>
+          ${/[A-Za-z]/.test(m.name) ? '<div class="note gold small" style="margin:0 0 8px">영문 이름으로 가입하셨습니다. 한글 성함으로 고쳐서 승인해 주세요.</div>' : ''}
+          <div class="small muted">${esc(m.church)}교회 · ${esc(m.type)} · ${kdt(m.createdAt)}${m.email ? ' · ' + esc(m.email) : ''}</div>
           <div class="btns"><button class="btn sm" data-ok="${m.id}">승인</button><button class="btn danger sm" data-no="${m.id}">반려</button><a class="btn line sm" href="${telHref(m.phone)}">${ic('phone', 16)} 확인 전화</a></div></div>`).join('') || '<div class="list"><div class="empty">승인 대기 중인 신청이 없습니다</div></div>'}
         <h2 class="sec">승인된 회원 ${ok.length}명</h2>
-        <p class="hint" style="margin:-4px 2px 10px">이름을 누르면 직책을 정하거나 관리자로 지정할 수 있습니다.</p>
+        <p class="hint" style="margin:-4px 2px 10px">이름을 누르면 성함·휴대폰을 고치거나, 직책을 정하거나, 관리자로 지정할 수 있습니다.</p>
         <div class="list">${ok.map(m => `<button class="row" data-m="${m.id}"><span class="grow"><span class="t">${esc(m.name)} ${m.office ? `<span class="pill gold">${esc(m.office)}</span>` : ''} ${m.admin ? '<span class="pill navy">관리자</span>' : ''}</span><span class="s">${esc(m.church)}교회 · ${esc(m.type || '')}</span></span><span class="chev">${ic('chev', 18)}</span></button>`).join('')}</div>`;
       $app.innerHTML = frame({title: '관리자', sub: C.appName, back: true, tab: 'home', body}); bindCommon();
-      $app.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { await S.setMemberStatus(b.dataset.ok, 'approved'); toast('승인했습니다'); viewAdmin('members'); });
+      $app.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.ok, m = pend.find(x => x.id === id);
+        const name = $app.querySelector(`[data-pn="${id}"]`).value.trim(), phone = $app.querySelector(`[data-pp="${id}"]`).value.trim();
+        if (!name) return toast('성함을 적어 주세요');
+        busy(b, true, '승인 중…');
+        if (name !== m.name || phone !== (m.phone || '')) await S.setMember(id, {name, phone});
+        await S.setMemberStatus(id, 'approved'); toast(`${name} 장로님을 승인했습니다`); viewAdmin('members');
+      });
       $app.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { if (await confirmBox('가입 신청을 반려할까요?', '반려')) { await S.setMemberStatus(b.dataset.no, 'rejected'); viewAdmin('members'); } });
       $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => memberSheet(ok.find(m => m.id === b.dataset.m), admins));
       return;
@@ -904,7 +967,7 @@ nav a{margin-right:12px;color:#0b166e}</style></head><body>
 <nav><a href="#m">회원 명부(${ms.length})</a><a href="#n">공지(${(d.notices || []).length})</a><a href="#p">게시판(${posts.length})</a><a href="#e">일정(${(d.events || []).length})</a><a href="#f">자료실(${(d.files || []).length})</a></nav>
 <h2 id="m">회원 명부</h2><table><tr><th>시찰</th><th>교회</th><th>성함</th><th>구분</th><th>직책</th><th>휴대폰</th></tr>
 ${ms.map(m => `<tr><td>${esc(shortS(sichalOf(m.church)))}</td><td>${esc(m.church)}</td><td>${esc(m.name)}</td><td>${esc(m.type || '')}</td><td>${esc(m.office || '')}${m.admin ? ' (관리자)' : ''}</td><td>${esc(m.phone || '')}</td></tr>`).join('')}</table>
-<h2 id="n">공지</h2>${(d.notices || []).slice().sort(byNew).map(n => `<div class="item"><h3>${n.pinned ? '<span class="tag">필독</span>' : ''}${esc(n.title)}</h3><div class="meta">${kdate(n.createdAt)} · ${esc(n.author || '')}</div><div>${br(n.body)}</div>${safeUrl(n.link) ? `<div class="meta">첨부: ${esc(n.link)}</div>` : ''}</div>`).join('') || '<p class="meta">없음</p>'}
+<h2 id="n">공지</h2>${(d.notices || []).slice().sort(byNew).map(n => `<div class="item"><h3>${n.pinned ? '<span class="tag">필독</span>' : ''}${esc(n.title)}</h3><div class="meta">${kdate(n.createdAt)} · 관리자</div><div>${br(n.body)}</div>${safeUrl(n.link) ? `<div class="meta">첨부: ${esc(n.link)}</div>` : ''}</div>`).join('') || '<p class="meta">없음</p>'}
 <h2 id="p">게시판</h2>${posts.map(p => `<div class="item"><h3><span class="tag">${esc(boardName(p.cat))}</span>${esc(p.title)}</h3><div class="meta">${esc(p.name)} · ${esc(p.church)} · ${kdate(p.createdAt)}</div><div>${br(p.body)}</div>${ph(p)}${cm(p.id).map(c => `<div class="c"><b>${esc(c.name)}</b> <span class="meta">${kdate(c.createdAt)}</span><br>${br(c.body)}</div>`).join('')}</div>`).join('') || '<p class="meta">없음</p>'}
 <h2 id="e">일정</h2><table><tr><th>날짜</th><th>모임</th><th>시간·장소</th><th>참석</th></tr>
 ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e => { const a = e.attend || {}; const y = Object.keys(a).filter(k => a[k] === 'y').map(k => (ms.find(m => m.id === k) || {}).name).filter(Boolean); return `<tr><td>${esc(e.date)}</td><td>${esc(e.title)}</td><td>${esc([e.time, e.place].filter(Boolean).join(' · '))}</td><td>${y.length}명${y.length ? ': ' + esc(y.join(', ')) : ''}</td></tr>`; }).join('')}</table>
@@ -917,6 +980,9 @@ ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e =>
     const self = m.id === me.id, owner = (m.email || '').toLowerCase() === C.ownerEmail.toLowerCase() || (S.mode === 'demo' && m.id === 'm01');
     sheet(`${m.name} 장로`, `
       <div class="small muted" style="margin:-6px 0 14px">${esc(m.church)}교회 · ${esc(m.type || '')} · ${esc(m.phone || '')}</div>
+      <div class="two"><div class="field"><label>성함</label><input class="input" id="mname" value="${esc(m.name)}"></div>
+      <div class="field"><label>휴대폰</label><input class="input" id="mphone" type="tel" inputmode="tel" value="${esc(m.phone || '')}"></div></div>
+      <div class="field"><label>구분</label><select class="input" id="mtype">${C.elderTypes.map(t => `<option ${t === m.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="field"><label>장로회 직책</label><select class="input" id="office"><option value="">(없음)</option>${C.offices.map(o => `<option ${o === m.office ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
       <div class="field"><label>소속 교회</label><select class="input" id="church">${churchOptions(m.church)}${CH.some(c => c[0] === m.church) ? '' : `<option selected>${esc(m.church)}</option>`}</select></div>
       <button class="btn" data-save>저장</button>
@@ -928,7 +994,8 @@ ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e =>
         : `<button class="btn soft" data-adm="1">${ic('shield', 20)} 관리자로 지정</button>`}
       ${!self && !owner ? `<div class="btns"><button class="btn danger sm" data-kick>명부에서 내보내기</button></div>` : ''}`,
       (el, close) => {
-        el.querySelector('[data-save]').onclick = async () => { await S.setMember(m.id, {office: el.querySelector('#office').value, church: el.querySelector('#church').value}); close(); toast('저장했습니다'); viewAdmin('members'); };
+        el.querySelector('[data-save]').onclick = async () => { const nm = el.querySelector('#mname').value.trim(); if (!nm) return toast('성함을 적어 주세요');
+          await S.setMember(m.id, {name: nm, phone: el.querySelector('#mphone').value.trim(), type: el.querySelector('#mtype').value, office: el.querySelector('#office').value, church: el.querySelector('#church').value}); if (m.id === me.id) me = await S.refreshMe(); close(); toast('저장했습니다'); viewAdmin('members'); };
         const ad = el.querySelector('[data-adm]');
         if (ad) ad.onclick = async () => {
           const on = ad.dataset.adm === '1';
@@ -949,6 +1016,7 @@ ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e =>
     if (!me) me = await S.currentUser();
     if (!me) return (S.mode === 'live' && S.isSignedIn()) ? viewSignup() : viewWelcome();
     if (me.status !== 'approved') return viewPending();
+    if (needAppGate()) return viewUseApp();
     const [page, arg] = location.hash.replace(/^#/, '').split('/');
     await refreshBadges();
     switch (page) {

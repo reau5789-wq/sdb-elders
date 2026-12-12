@@ -167,6 +167,29 @@
     $app.querySelector('[data-web]').onclick = () => { try { sessionStorage.setItem(GATE_SKIP, '1'); } catch (e) {} route(); };
   }
 
+  /* ---------- 관리자 푸시 알림 (ntfy) ----------
+     개인정보(이름·연락처)는 보내지 않고 '새 가입 신청이 있다'는 사실만 보냅니다. */
+  function pushAdmin(title, message) {
+    const t = C.adminPush && C.adminPush.ntfyTopic;
+    if (!t || S.mode !== 'live') return Promise.resolve();
+    return fetch('https://ntfy.sh/', {method: 'POST', body: JSON.stringify({
+      topic: t, title, message, tags: ['bell'], priority: 4, click: C.appUrl + '#admin/members'
+    })}).catch(() => {});
+  }
+  /* 승인 문자: 휴대폰 문자 앱을 내용이 채워진 채로 엽니다 (관리자가 [보내기]만 누르면 됨) */
+  function approvalSmsHref(m) {
+    const body = `[${C.appName}] ${m.name} 장로님, 앱 가입이 승인되었습니다. 이제 앱을 열어 공지·일정·나눔을 보실 수 있습니다.\n앱 열기: ${C.appUrl}\n설치 방법: ${C.appUrl}install.html`;
+    return 'sms:' + digits(m.phone) + (IS_IOS ? '&' : '?') + 'body=' + encodeURIComponent(body);
+  }
+  function smsSheet(m) {
+    sheet('승인했습니다 ✅', `
+      <p style="margin:0 0 6px"><b>${esc(m.name)} 장로님</b>께 승인 소식을 문자로 알려 드릴까요?</p>
+      <p class="small muted" style="margin:0 0 14px">아래 버튼을 누르면 문자 앱이 내용이 채워진 채로 열립니다. <b>[보내기]</b>만 누르시면 됩니다.</p>
+      ${m.phone ? `<a class="btn" href="${approvalSmsHref(m)}" data-x>${ic('msg', 20)} 문자로 알리기</a>` : '<div class="note gold">휴대폰 번호가 없어 문자를 보낼 수 없습니다.</div>'}
+      <div class="btns"><button class="btn line sm" data-x>나중에</button></div>`,
+      (el, close) => el.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => setTimeout(close, 300))));
+  }
+
   /* ---------- 틀 ---------- */
   function frame({title, sub, back, tab, body, noTabs, fab, center}) {
     const tabs = [['home', '홈', 'home'], ['notices', '공지', 'news'], ['board', '게시판', 'chat'], ['calendar', '일정', 'cal'], ['members', '회원', 'people'], ['more', '더보기', 'more']];
@@ -306,18 +329,30 @@
       if (digits(f.phone.value).length < 10) return toast('휴대폰 번호를 확인해 주세요');
       const church = f.church.value === '_etc' ? f.churchEtc.value.trim().replace(/교회$/, '') : f.church.value;
       me = await S.signup({church, name: f.name.value.trim(), type: f.type.value, phone: f.phone.value.trim()});
+      if (me.status === 'pending') pushAdmin(`${C.appName} 새 가입 신청`, '새 가입 신청이 들어왔습니다. 눌러서 승인해 주세요.');
       if (me.status === 'approved') toast('관리자로 가입되었습니다');
       route();
     };
   }
+  let pendTimer = null;
+  function watchApproval() {
+    clearInterval(pendTimer);
+    pendTimer = setInterval(async () => {
+      if (!me || me.status === 'approved' || !document.querySelector('[data-r]')) return clearInterval(pendTimer);
+      if (document.hidden) return;
+      const m = await S.refreshMe().catch(() => null);
+      if (m && m.status === 'approved') { clearInterval(pendTimer); me = m; toast('가입이 승인되었습니다'); location.hash = '#home'; route(); }
+    }, 15000);
+  }
   function viewPending() {
+    watchApproval();
     $app.innerHTML = `
       <div class="welcome">
         ${logo(96)}
         <h1>승인을 기다리고 있습니다</h1>
         <p class="sub">${esc(me.church)}교회 ${esc(me.name)} 장로님</p>
         <div class="card">
-          <p style="margin:0 0 16px">${me.status === 'rejected' ? '가입 신청이 반려되었습니다. 관리자에게 문의해 주세요.' : '관리자가 확인하고 있습니다. 승인되면 바로 이용하실 수 있습니다.'}</p>
+          <p style="margin:0 0 16px">${me.status === 'rejected' ? '가입 신청이 반려되었습니다. 관리자에게 문의해 주세요.' : '관리자가 확인하고 있습니다. 승인되면 <b>문자로 알려 드리고</b>, 이 화면도 저절로 넘어갑니다. 화면을 닫으셨다가 나중에 다시 여셔도 됩니다.'}</p>
           <button class="btn" data-r>승인 여부 다시 확인</button>
           ${S.mode === 'demo' ? `<div class="note gold">체험판: 관리자 화면으로 들어가 방금 신청을 직접 승인해 보실 수 있습니다.</div><div class="btns"><button class="btn soft" data-admin>관리자로 승인해 보기</button></div>` : ''}
           <div class="btns">${S.mode === 'live' ? `<button class="btn line sm" data-logout>다른 계정으로</button>` : ''}<button class="btn danger sm" data-cancel>신청 취소</button></div>
@@ -839,7 +874,7 @@
         if (!name) return toast('성함을 적어 주세요');
         busy(b, true, '승인 중…');
         if (name !== m.name || phone !== (m.phone || '')) await S.setMember(id, {name, phone});
-        await S.setMemberStatus(id, 'approved'); toast(`${name} 장로님을 승인했습니다`); viewAdmin('members');
+        await S.setMemberStatus(id, 'approved'); await viewAdmin('members'); smsSheet({...m, name, phone});
       });
       $app.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { if (await confirmBox('가입 신청을 반려할까요?', '반려')) { await S.setMemberStatus(b.dataset.no, 'rejected'); viewAdmin('members'); } });
       $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => memberSheet(ok.find(m => m.id === b.dataset.m), admins));
@@ -986,6 +1021,7 @@ ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e =>
       <div class="field"><label>장로회 직책</label><select class="input" id="office"><option value="">(없음)</option>${C.offices.map(o => `<option ${o === m.office ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
       <div class="field"><label>소속 교회</label><select class="input" id="church">${churchOptions(m.church)}${CH.some(c => c[0] === m.church) ? '' : `<option selected>${esc(m.church)}</option>`}</select></div>
       <button class="btn" data-save>저장</button>
+      ${m.phone ? `<div class="btns"><a class="btn line sm" href="${approvalSmsHref(m)}">${ic('msg', 16)} 승인 문자 보내기</a></div>` : ''}
       <div style="border-top:1px solid var(--line);margin:18px 0 12px"></div>
       <b class="small">관리자 권한</b>
       <p class="small muted" style="margin:4px 0 10px">관리자는 가입 승인, 공지·일정·자료 등록, 다른 분의 글 삭제, 관리자 지정을 할 수 있습니다.</p>

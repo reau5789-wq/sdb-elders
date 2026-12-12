@@ -4,7 +4,7 @@
 window.APP_CONFIG = {
   appName: '서울동북노회장로회',
   fullName: '대한예수교장로회 서울동북노회 장로회',
-  version: '1.1.2',
+  version: '1.2.0',
   copyright: 'ⓒ2026 Barista of Soul, All Rights Reserved.',
 
   /* 'demo' = 이 휴대폰(브라우저) 안에서만 저장되는 체험 모드
@@ -14,6 +14,14 @@ window.APP_CONFIG = {
   /* 맨 처음 관리자 — 이 이메일(구글 로그인)로 가입하면 승인 없이 바로 관리자가 됩니다.
      보안 규칙(firebase/firestore.rules)에도 같은 이메일이 들어 있습니다. */
   ownerEmail: 'reau5789@gmail.com',
+
+  /* 새 가입 신청이 오면 관리자 휴대폰으로 푸시 알림 (무료 ntfy 앱)
+     관리자는 휴대폰에 'ntfy' 앱을 설치하고, 아래 주제 이름을 구독하면 됩니다.
+     주제 이름은 비밀번호처럼 다른 사람에게 알려 주지 마세요. 알림 내용에 개인정보는 넣지 않습니다. */
+  adminPush: { ntfyTopic: 'sdb-elders-b11f622b41' },
+
+  /* 앱 주소 (승인 문자·알림에 들어갑니다) */
+  appUrl: 'https://reau5789-wq.github.io/sdb-elders/',
 
   login: { email: true, google: true, kakao: false, kakaoProviderId: 'oidc.kakao' },
 

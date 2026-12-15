@@ -1,5 +1,5 @@
 rules_version = '2';
-// 가화시찰장로회 Firestore 보안 규칙
+// 서울동북노회장로회 Firestore 보안 규칙
 service cloud.firestore {
   match /databases/{database}/documents {
     match /orgs/{oid} {

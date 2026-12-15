@@ -4,12 +4,12 @@
 window.APP_CONFIG = {
   appName: '서울동북노회장로회',
   fullName: '대한예수교장로회 서울동북노회 장로회',
-  version: '1.2.0',
+  version: '1.3.0',
   copyright: 'ⓒ2026 Barista of Soul, All Rights Reserved.',
 
   /* 'demo' = 이 휴대폰(브라우저) 안에서만 저장되는 체험 모드
      'live' = Firebase에 연결된 실제 운영 모드 (아래 firebase 항목 입력 후) */
-  mode: 'demo',
+  mode: 'live',
 
   /* 맨 처음 관리자 — 이 이메일(구글 로그인)로 가입하면 승인 없이 바로 관리자가 됩니다.
      보안 규칙(firebase/firestore.rules)에도 같은 이메일이 들어 있습니다. */
@@ -30,12 +30,12 @@ window.APP_CONFIG = {
 
   /* Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹)에서 복사해 붙여넣기 */
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
+    apiKey: 'AIzaSyBY3LYbiNMbKmtKUiuLOUX7wVFv2oQvQ_E',
+    authDomain: 'sdb-elders.firebaseapp.com',
+    projectId: 'sdb-elders',
+    storageBucket: 'sdb-elders.firebasestorage.app',
+    messagingSenderId: '92462633261',
+    appId: '1:92462633261:web:615c5321c577adeabac3a4'
   },
 
   /* 노회 시찰 (순서대로 보입니다) */

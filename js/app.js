@@ -366,7 +366,7 @@
 
   /* ---------- 홈 ---------- */
   async function viewHome() {
-    const [notices, events, posts, read, pend] = await Promise.all([S.listNotices(), S.listEvents(), S.listPosts(), S.readIds(), me.admin ? S.listMembers('pending') : []]);
+    const [notices, events, posts, read, pend] = await Promise.all([S.listNotices(), S.listEvents(), S.listPosts('', 5), S.readIds(), me.admin ? S.listMembers('pending') : []]);
     const next = events.filter(e => e.date >= todayStr)[0];
     const my = next && (next.attend || {})[me.id];
     $app.innerHTML = frame({title: C.appName, sub: '대한예수교장로회 서울동북노회', tab: 'home', center: true, body: `

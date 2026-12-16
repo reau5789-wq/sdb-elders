@@ -182,8 +182,9 @@
     const notify = (to, title, body, link) => col('notifications').add({to, title, body, link, readBy: [], createdAt: nowIso()}).catch(() => {});
     const FV = () => firebase.firestore.FieldValue;
     const readKey = 'sdb_read_' + C.orgId;
+    const daysAgo = d => new Date(Date.now() - d * 864e5).toISOString();
 
-    return {
+    const api = {
       mode: 'live',
       async init() {
         firebase.initializeApp(C.firebase);
@@ -223,7 +224,13 @@
       },
       async updateMe(patch) { await col('members').doc(me.id).update(patch); me = {...me, ...patch}; return me; },
       async logout() { await auth.signOut(); me = null; },
-      async withdraw() { if (me) await col('members').doc(me.id).delete().catch(() => {}); await auth.signOut(); me = null; },
+      /* 탈퇴: 회원 정보와 로그인 계정을 함께 지웁니다 */
+      async withdraw() {
+        if (me) await col('members').doc(me.id).delete().catch(() => {});
+        const u = auth.currentUser;
+        if (u) { try { await u.delete(); } catch (e) { console.warn('계정 삭제는 다음 로그인 때', e.code); await auth.signOut(); } }
+        me = null;
+      },
       async resetDemo() {},
 
       async listMembers(status) { let q = col('members'); if (status) q = q.where('status', '==', status); return list(q); },
@@ -234,7 +241,14 @@
       async setMember(id, patch) { await col('members').doc(id).update(patch); if (me && id === me.id) me = {...me, ...patch}; },
       async removeMember(id) { await col('members').doc(id).delete(); },
 
-      async listNotices() { return (await list(col('notices').orderBy('createdAt', 'desc').limit(100))).sort(noticeSort); },
+      /* 최근 공지 50개 + 필독(고정) 공지 */
+      async listNotices() {
+        const [recent, pinned] = await Promise.all([
+          list(col('notices').orderBy('createdAt', 'desc').limit(50)),
+          list(col('notices').where('pinned', '==', true)).catch(() => [])]);
+        const seen = new Set(recent.map(n => n.id));
+        return recent.concat(pinned.filter(n => !seen.has(n.id))).sort(noticeSort);
+      },
       async addNotice(n) {
         const x = {...n, author: '관리자', createdAt: nowIso()};
         const ref = await col('notices').add(x);
@@ -244,12 +258,14 @@
       async updateNotice(id, patch) { await col('notices').doc(id).update({...patch, updatedAt: nowIso()}); },
       async deleteNotice(id) { await col('notices').doc(id).delete(); },
 
-      async listPosts(cat) {
-        let q = col('posts'); if (cat) q = q.where('cat', '==', cat);
-        return (await list(q.limit(200))).sort(byNew);
+      /* 최신 글부터 n개를 가져온 뒤 분류는 휴대폰에서 고릅니다 (색인 없이 최신순 보장) */
+      async listPosts(cat, n) {
+        const rows = await list(col('posts').orderBy('createdAt', 'desc').limit(n || 150));
+        return (cat ? rows.filter(p => p.cat === cat) : rows).sort(byNew);
       },
       async getPost(id) { const s = await col('posts').doc(id).get(); return s.exists ? {id: s.id, ...s.data()} : null; },
       async addPost(p, photos) {
+        await this.refreshMe();
         const ref = col('posts').doc();
         const x = {...p, uid: me.id, name: me.name, church: me.church, photoCount: photos.length, commentCount: 0, createdAt: nowIso()};
         for (let i = 0; i < photos.length; i++) await col('photos').doc(ref.id + '_' + i).set({uid: me.id, postId: ref.id, src: photos[i]});
@@ -278,6 +294,7 @@
       },
       async listComments(postId) { return (await list(col('comments').where('postId', '==', postId))).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); },
       async addComment(postId, body) {
+        await this.refreshMe();
         await col('comments').add({postId, uid: me.id, name: me.name, church: me.church, body, createdAt: nowIso()});
         await col('posts').doc(postId).update({commentCount: FV().increment(1)});
         const p = await this.getPost(postId);
@@ -286,7 +303,8 @@
       async updateComment(c, body) { await col('comments').doc(c.id).update({body, updatedAt: nowIso()}); },
       async deleteComment(c) { await col('comments').doc(c.id).delete(); await col('posts').doc(c.postId).update({commentCount: FV().increment(-1)}).catch(() => {}); },
 
-      async listEvents() { return list(col('events').orderBy('date')); },
+      /* 지난 1년 이후 일정만 */
+      async listEvents() { return list(col('events').where('date', '>=', daysAgo(365).slice(0, 10)).orderBy('date')); },
       async addEvent(e) { const x = {...e, attend: {}}; const ref = await col('events').add(x); await notify('*', '새 일정', `${e.date} ${e.title}`, 'calendar'); return {id: ref.id, ...x}; },
       async updateEvent(id, patch) { await col('events').doc(id).update(patch); },
       async deleteEvent(id) { await col('events').doc(id).delete(); },
@@ -305,8 +323,9 @@
         if (!me) return [];
         const targets = ['*', me.id].concat(me.admin ? ['admin'] : []);
         try {
-          const rows = await list(col('notifications').where('to', 'in', targets));
-          return rows.sort(byNew).slice(0, 50).map(n => ({...n, read: (n.readBy || []).includes(me.id)}));
+          /* 최근 30일 알림만 읽습니다 (오래된 알림까지 매번 읽으면 무료 사용량을 넘습니다) */
+          const rows = await list(col('notifications').where('createdAt', '>=', daysAgo(30)).orderBy('createdAt', 'desc').limit(200));
+          return rows.filter(n => targets.includes(n.to)).slice(0, 50).map(n => ({...n, read: (n.readBy || []).includes(me.id)}));
         } catch (e) { console.error(e); return []; }
       },
       async markNotificationsRead() {
@@ -324,6 +343,28 @@
       async readIds() { return ls.get(readKey, []); },
       async markRead(id) { const a = ls.get(readKey, []); if (!a.includes(id)) { a.push(id); ls.set(readKey, a.slice(-500)); } }
     };
+
+    /* ---- 읽기 절약: 같은 목록은 잠깐 동안 다시 읽지 않습니다 ----
+       무료 요금제(하루 읽기 5만 건)를 넘지 않도록, 목록은 60초(회원 명부 5분) 동안 휴대폰에 기억해 두고
+       무엇이든 저장·수정·삭제하면 바로 지워서 새로 읽습니다. */
+    const cache = new Map();
+    const TTL = {listMembers: 300000};
+    const NO_BUST = new Set(['init', 'currentUser', 'refreshMe', 'readIds', 'markRead', 'getPost', 'getPhotos', 'exportAll',
+      'isSignedIn', 'authName', 'authEmail', 'providerId', 'listComments']);
+    Object.keys(api).forEach(k => {
+      const fn = api[k]; if (typeof fn !== 'function') return;
+      if (k.startsWith('list')) {
+        api[k] = async function (...a) {
+          const key = k + JSON.stringify(a), hit = cache.get(key);
+          if (hit && Date.now() - hit.t < (TTL[k] || 60000)) return hit.v;
+          const v = fn.apply(this, a); cache.set(key, {t: Date.now(), v});
+          try { return await v; } catch (e) { cache.delete(key); throw e; }
+        };
+      } else if (!NO_BUST.has(k)) {
+        api[k] = async function (...a) { try { return await fn.apply(this, a); } finally { cache.clear(); } };
+      }
+    });
+    return api;
   }
 
   window.createStore = function () {

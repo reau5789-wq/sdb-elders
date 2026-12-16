@@ -11,6 +11,7 @@ service cloud.firestore {
       function isAdmin() { return isMember() && meDoc().data.admin == true; }
       function mine() { return signedIn() && resource.data.uid == request.auth.uid; }
       function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+      function asMe() { return request.resource.data.uid == request.auth.uid && request.resource.data.name == meDoc().data.name; }
 
       match /members/{uid} {
         allow read: if isMember() || (signedIn() && request.auth.uid == uid);
@@ -36,8 +37,8 @@ service cloud.firestore {
 
       match /posts/{id} {
         allow read: if isMember();
-        allow create: if isMember() && request.resource.data.uid == request.auth.uid;
-        allow update: if (isMember() && mine() && request.resource.data.uid == resource.data.uid)
+        allow create: if isMember() && asMe();
+        allow update: if (isMember() && mine() && request.resource.data.uid == resource.data.uid && request.resource.data.name == resource.data.name)
                       || (isMember() && onlyChanged(['commentCount']))
                       || isAdmin();
         allow delete: if isAdmin() || (isMember() && mine());
@@ -51,14 +52,17 @@ service cloud.firestore {
 
       match /comments/{id} {
         allow read: if isMember();
-        allow create: if isMember() && request.resource.data.uid == request.auth.uid;
+        allow create: if isMember() && asMe();
         allow update: if isMember() && mine() && onlyChanged(['body', 'updatedAt']);
         allow delete: if isAdmin() || (isMember() && mine());
       }
 
       match /notifications/{id} {
         allow read: if isMember();
-        allow create: if signedIn();
+        // 회원만 알림을 만들 수 있고, 가입 신청자는 '관리자에게' 보내는 알림만 만들 수 있습니다
+        allow create: if isMember()
+                      || (signedIn() && request.resource.data.to == 'admin'
+                          && exists(/databases/$(database)/documents/orgs/$(oid)/members/$(request.auth.uid)));
         allow update: if isMember() && onlyChanged(['readBy']);
         allow delete: if isAdmin();
       }

@@ -1,7 +1,8 @@
 /* ================================================================
    서울동북노회장로회 — 화면 코드
    회원: 공지 · 게시판(나눔·기도제목·경조사, 사진·댓글) · 일정(참석 표시) · 회원 명부 · 자료실
-   관리자: 가입 승인 · 관리자 지정/해제 · 직책 지정 · 공지/일정/자료 등록 · 글 관리
+   최고관리자: 가입 승인 · 운영자 지정/해제 · 회원 명부 · 백업 + 운영자 권한 전부
+   운영자: 공지/일정/자료 등록·수정 · 글·댓글 관리
    ================================================================ */
 (function () {
   const C = window.APP_CONFIG;
@@ -31,6 +32,10 @@
   const boardName = id => (C.boards.find(b => b.id === id) || {}).name || '';
   const isNew = s => s && (Date.now() - new Date(s).getTime()) < 3 * 864e5;
   const canEdit = item => me && (me.admin || item.uid === me.id);
+  /* 권한 두 단계: 최고관리자(앱을 만든 분) = 모든 권한 / 운영자 = 공지·일정·자료 등록과 글 관리 */
+  const isOwnerM = m => !!m && (S.mode === 'demo' ? m.id === 'm01' : (m.email || '').toLowerCase() === C.ownerEmail.toLowerCase());
+  const isTop = () => !!(me && me.admin && isOwnerM(me));
+  const roleName = m => isOwnerM(m) ? '최고관리자' : '운영자';
   const CH = window.CHURCHES;
   /* 교회 → 시찰 */
   const sichalOf = church => { const c = CH.find(x => x[0] === church); return c ? c[4] : '기타'; };
@@ -366,7 +371,7 @@
 
   /* ---------- 홈 ---------- */
   async function viewHome() {
-    const [notices, events, posts, read, pend] = await Promise.all([S.listNotices(), S.listEvents(), S.listPosts('', 5), S.readIds(), me.admin ? S.listMembers('pending') : []]);
+    const [notices, events, posts, read, pend] = await Promise.all([S.listNotices(), S.listEvents(), S.listPosts('', 5), S.readIds(), isTop() ? S.listMembers('pending') : []]);
     const next = events.filter(e => e.date >= todayStr)[0];
     const my = next && (next.attend || {})[me.id];
     $app.innerHTML = frame({title: C.appName, sub: '대한예수교장로회 서울동북노회', tab: 'home', center: true, body: `
@@ -374,7 +379,7 @@
         <div class="who">${esc(me.name)} 장로님, 평안하십니까</div>
         <div class="ch">${esc(me.church)}교회${me.office ? ' · ' + esc(me.office) : ''}</div>
       </div>
-      ${me.admin ? `<button class="adminbar" data-go="#admin">${ic('shield', 26)}<span class="grow"><b>관리자</b><span class="small">${pend.length ? `가입 승인 대기 ${pend.length}명 · ` : ''}공지·일정·자료 등록 · 회원 관리</span></span>${ic('chev', 20)}</button>` : ''}
+      ${me.admin ? `<button class="adminbar" data-go="#admin">${ic('shield', 26)}<span class="grow"><b>${roleName(me)}</b><span class="small">${pend.length ? `가입 승인 대기 ${pend.length}명 · ` : ''}공지·일정·자료 등록${isTop() ? ' · 회원 관리' : ''}</span></span>${ic('chev', 20)}</button>` : ''}
       <h2 class="sec">공지 <a href="#notices">전체 보기</a></h2>
       <div class="list">${notices.slice(0, 3).map(n => noticeRow(n, read)).join('') || '<div class="empty">공지가 없습니다</div>'}</div>
       <h2 class="sec">게시판 새 글 <a href="#board">전체 보기</a></h2>
@@ -642,7 +647,7 @@
       const rows = all.filter(m => (!q || (m.name + m.church + (m.office || '')).includes(q)) && (!memSc || sichalOf(m.church) === memSc));
       const officers = rows.filter(m => m.office).sort((a, b) => C.offices.indexOf(a.office) - C.offices.indexOf(b.office));
       const groups = {}; rows.forEach(m => { const k = sichalOf(m.church) + '|' + m.church; (groups[k] = groups[k] || []).push(m); });
-      const one = m => `<div class="mem"><span class="avatar">${esc(m.name.slice(0, 1))}</span><span class="grow"><span class="t">${esc(m.name)} ${m.office ? `<span class="pill gold">${esc(m.office)}</span>` : ''}${m.admin ? ' <span class="pill navy">관리자</span>' : ''}</span><span class="s">${esc(shortS(sichalOf(m.church)))} · ${esc(m.church)}교회 · ${esc(m.type || '')}</span></span>
+      const one = m => `<div class="mem"><span class="avatar">${esc(m.name.slice(0, 1))}</span><span class="grow"><span class="t">${esc(m.name)} ${m.office ? `<span class="pill gold">${esc(m.office)}</span>` : ''}${m.admin ? ` <span class="pill navy">${roleName(m)}</span>` : ''}</span><span class="s">${esc(shortS(sichalOf(m.church)))} · ${esc(m.church)}교회 · ${esc(m.type || '')}</span></span>
         ${m.phone ? `<a class="call" href="${smsHref(m.phone)}" aria-label="${esc(m.name)} 문자">${ic('msg', 20)}</a><a class="call" href="${telHref(m.phone)}" aria-label="${esc(m.name)} 전화">${ic('phone', 20)}</a>` : ''}</div>`;
       $app.querySelector('#ml').innerHTML =
         (!q && !memSc && officers.length ? `<h2 class="sec">임원</h2><div class="list">${officers.map(one).join('')}</div>` : '') +
@@ -791,7 +796,7 @@
   function viewMore() {
     const fs = localStorage.getItem('sdb_fs') || 'm';
     $app.innerHTML = frame({title: '더보기', sub: C.appName, tab: 'more', body: `
-      <div class="card"><b>${esc(me.name)} 장로님</b>${me.office ? ` <span class="pill gold">${esc(me.office)}</span>` : ''}${me.admin ? ' <span class="pill navy">관리자</span>' : ''}
+      <div class="card"><b>${esc(me.name)} 장로님</b>${me.office ? ` <span class="pill gold">${esc(me.office)}</span>` : ''}${me.admin ? ` <span class="pill navy">${roleName(me)}</span>` : ''}
         <div class="small muted">${esc(me.church)}교회 · ${esc(me.type || '')} · ${esc(me.phone || '')}</div>
         <div class="btns"><button class="btn line sm" data-myedit>내 정보 고치기</button></div></div>
       <div class="list" style="margin-top:12px">
@@ -799,7 +804,7 @@
         <a class="row" href="#churches"><span class="grow"><span class="t">노회 소속교회</span><span class="s">${CH.length}개 교회 · 전화·길찾기</span></span><span class="chev">${ic('chev', 18)}</span></a>
         <a class="row" href="#youtube"><span class="ytico">${ic('play', 30)}</span><span class="grow"><span class="t">유튜브 설교</span><span class="s">서울동북노회 목사님들의 설교 말씀</span></span><span class="chev">${ic('chev', 18)}</span></a>
         <button class="row" data-invite><span class="grow"><span class="t">앱 설치 안내 공유</span><span class="s">다른 장로님께 설치 방법 보내기</span></span><span class="chev">${ic('share', 18)}</span></button>
-        ${me.admin ? `<a class="row" href="#admin"><span class="grow"><span class="t">관리자 화면</span><span class="s">가입 승인 · 관리자 지정 · 등록</span></span><span class="chev">${ic('chev', 18)}</span></a>` : ''}
+        ${me.admin ? `<a class="row" href="#admin"><span class="grow"><span class="t">${roleName(me)} 화면</span><span class="s">${isTop() ? '가입 승인 · 운영자 지정 · 등록' : '공지 · 일정 · 자료 등록'}</span></span><span class="chev">${ic('chev', 18)}</span></a>` : ''}
       </div>
       <h2 class="sec">글자 크기</h2>
       <div class="seg">${[['m', '보통'], ['l', '크게'], ['xl', '아주 크게']].map(([k, l]) => `<button data-fs="${k}" class="${fs === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -846,16 +851,18 @@
   /* ---------- 관리자 ---------- */
   async function viewAdmin(sub) {
     if (!me.admin) return go('#home');
-    sub = sub || 'members';
-    const pend = await S.listMembers('pending');
-    const tabs = [['members', '회원 관리' + (pend.length ? ` ${pend.length}` : '')], ['notice', '공지'], ['event', '일정'], ['files', '자료실'], ['backup', '백업']];
+    const top = isTop();
+    sub = sub || (top ? 'members' : 'notice');
+    if (!top && (sub === 'members' || sub === 'backup')) sub = 'notice';
+    const pend = top ? await S.listMembers('pending') : [];
+    const tabs = [['members', '회원 관리' + (pend.length ? ` ${pend.length}` : '')], ['notice', '공지'], ['event', '일정'], ['files', '자료실'], ['backup', '백업']].filter(t => top || (t[0] !== 'members' && t[0] !== 'backup'));
     let body = `<div class="seg">${tabs.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-go="#admin/${k}">${l}</button>`).join('')}</div>`;
 
     if (sub === 'backup') return viewBackup(body);
     if (sub === 'members') {
       const ok = (await S.listMembers('approved')).sort((a, b) => (b.admin - a.admin) || a.church.localeCompare(b.church, 'ko'));
       const admins = ok.filter(m => m.admin).length;
-      body += `<div class="stat"><div><b>${ok.length}</b><span>승인 회원</span></div><div><b>${pend.length}</b><span>승인 대기</span></div><div><b>${admins}</b><span>관리자</span></div></div>
+      body += `<div class="stat"><div><b>${ok.length}</b><span>승인 회원</span></div><div><b>${pend.length}</b><span>승인 대기</span></div><div><b>${admins}</b><span>관리자·운영자</span></div></div>
         <h2 class="sec">가입 승인 대기 ${pend.length}명</h2>
         ${pend.length ? '<p class="hint" style="margin:-4px 2px 10px">성함·휴대폰이 잘못 적혀 있으면 고친 뒤 [승인]을 누르세요. 고친 내용으로 저장됩니다.</p>' : ''}
         ${pend.map(m => `<div class="card" style="margin-bottom:10px">
@@ -865,8 +872,8 @@
           <div class="small muted">${esc(m.church)}교회 · ${esc(m.type)} · ${kdt(m.createdAt)}${m.email ? ' · ' + esc(m.email) : ''}</div>
           <div class="btns"><button class="btn sm" data-ok="${m.id}">승인</button><button class="btn danger sm" data-no="${m.id}">반려</button><a class="btn line sm" href="${telHref(m.phone)}">${ic('phone', 16)} 확인 전화</a></div></div>`).join('') || '<div class="list"><div class="empty">승인 대기 중인 신청이 없습니다</div></div>'}
         <h2 class="sec">승인된 회원 ${ok.length}명</h2>
-        <p class="hint" style="margin:-4px 2px 10px">이름을 누르면 성함·휴대폰을 고치거나, 직책을 정하거나, 관리자로 지정할 수 있습니다.</p>
-        <div class="list">${ok.map(m => `<button class="row" data-m="${m.id}"><span class="grow"><span class="t">${esc(m.name)} ${m.office ? `<span class="pill gold">${esc(m.office)}</span>` : ''} ${m.admin ? '<span class="pill navy">관리자</span>' : ''}</span><span class="s">${esc(m.church)}교회 · ${esc(m.type || '')}</span></span><span class="chev">${ic('chev', 18)}</span></button>`).join('')}</div>`;
+        <p class="hint" style="margin:-4px 2px 10px">이름을 누르면 성함·휴대폰을 고치거나, 직책을 정하거나, 운영자로 지정할 수 있습니다.</p>
+        <div class="list">${ok.map(m => `<button class="row" data-m="${m.id}"><span class="grow"><span class="t">${esc(m.name)} ${m.office ? `<span class="pill gold">${esc(m.office)}</span>` : ''} ${m.admin ? `<span class="pill navy">${roleName(m)}</span>` : ''}</span><span class="s">${esc(m.church)}교회 · ${esc(m.type || '')}</span></span><span class="chev">${ic('chev', 18)}</span></button>`).join('')}</div>`;
       $app.innerHTML = frame({title: '관리자', sub: C.appName, back: true, tab: 'home', body}); bindCommon();
       $app.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
         const id = b.dataset.ok, m = pend.find(x => x.id === id);
@@ -1001,7 +1008,7 @@ nav a{margin-right:12px;color:#0b166e}</style></head><body>
 <p class="meta">이 문서에는 회원 연락처가 들어 있습니다. 외부에 공유하지 마세요.</p>
 <nav><a href="#m">회원 명부(${ms.length})</a><a href="#n">공지(${(d.notices || []).length})</a><a href="#p">게시판(${posts.length})</a><a href="#e">일정(${(d.events || []).length})</a><a href="#f">자료실(${(d.files || []).length})</a></nav>
 <h2 id="m">회원 명부</h2><table><tr><th>시찰</th><th>교회</th><th>성함</th><th>구분</th><th>직책</th><th>휴대폰</th></tr>
-${ms.map(m => `<tr><td>${esc(shortS(sichalOf(m.church)))}</td><td>${esc(m.church)}</td><td>${esc(m.name)}</td><td>${esc(m.type || '')}</td><td>${esc(m.office || '')}${m.admin ? ' (관리자)' : ''}</td><td>${esc(m.phone || '')}</td></tr>`).join('')}</table>
+${ms.map(m => `<tr><td>${esc(shortS(sichalOf(m.church)))}</td><td>${esc(m.church)}</td><td>${esc(m.name)}</td><td>${esc(m.type || '')}</td><td>${esc(m.office || '')}${m.admin ? ` (${roleName(m)})` : ''}</td><td>${esc(m.phone || '')}</td></tr>`).join('')}</table>
 <h2 id="n">공지</h2>${(d.notices || []).slice().sort(byNew).map(n => `<div class="item"><h3>${n.pinned ? '<span class="tag">필독</span>' : ''}${esc(n.title)}</h3><div class="meta">${kdate(n.createdAt)} · 관리자</div><div>${br(n.body)}</div>${safeUrl(n.link) ? `<div class="meta">첨부: ${esc(n.link)}</div>` : ''}</div>`).join('') || '<p class="meta">없음</p>'}
 <h2 id="p">게시판</h2>${posts.map(p => `<div class="item"><h3><span class="tag">${esc(boardName(p.cat))}</span>${esc(p.title)}</h3><div class="meta">${esc(p.name)} · ${esc(p.church)} · ${kdate(p.createdAt)}</div><div>${br(p.body)}</div>${ph(p)}${cm(p.id).map(c => `<div class="c"><b>${esc(c.name)}</b> <span class="meta">${kdate(c.createdAt)}</span><br>${br(c.body)}</div>`).join('')}</div>`).join('') || '<p class="meta">없음</p>'}
 <h2 id="e">일정</h2><table><tr><th>날짜</th><th>모임</th><th>시간·장소</th><th>참석</th></tr>
@@ -1012,7 +1019,8 @@ ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e =>
 
   /* 회원 한 분 관리: 직책 · 관리자 지정/해제 · 교회 변경 · 명부에서 내보내기 */
   function memberSheet(m, adminCount) {
-    const self = m.id === me.id, owner = (m.email || '').toLowerCase() === C.ownerEmail.toLowerCase() || (S.mode === 'demo' && m.id === 'm01');
+    if (!isTop()) return;
+    const self = m.id === me.id, owner = isOwnerM(m);
     sheet(`${m.name} 장로`, `
       <div class="small muted" style="margin:-6px 0 14px">${esc(m.church)}교회 · ${esc(m.type || '')} · ${esc(m.phone || '')}</div>
       <div class="two"><div class="field"><label>성함</label><input class="input" id="mname" value="${esc(m.name)}"></div>
@@ -1023,11 +1031,11 @@ ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e =>
       <button class="btn" data-save>저장</button>
       ${m.phone ? `<div class="btns"><a class="btn line sm" href="${approvalSmsHref(m)}">${ic('msg', 16)} 승인 문자 보내기</a></div>` : ''}
       <div style="border-top:1px solid var(--line);margin:18px 0 12px"></div>
-      <b class="small">관리자 권한</b>
-      <p class="small muted" style="margin:4px 0 10px">관리자는 가입 승인, 공지·일정·자료 등록, 다른 분의 글 삭제, 관리자 지정을 할 수 있습니다.</p>
+      <b class="small">운영자 권한</b>
+      <p class="small muted" style="margin:4px 0 10px">운영자는 공지·일정·자료 등록과 수정, 부적절한 글·댓글 삭제를 할 수 있습니다. 가입 승인, 회원 명부 관리, 운영자 지정, 백업은 최고관리자만 합니다.</p>
       ${m.admin
-        ? (owner ? '<div class="note">앱을 만든 첫 관리자는 해제할 수 없습니다.</div>' : `<button class="btn line" data-adm="0">관리자에서 해제</button>`)
-        : `<button class="btn soft" data-adm="1">${ic('shield', 20)} 관리자로 지정</button>`}
+        ? (owner ? '<div class="note">최고관리자는 해제할 수 없습니다.</div>' : `<button class="btn line" data-adm="0">운영자에서 해제</button>`)
+        : `<button class="btn soft" data-adm="1">${ic('shield', 20)} 운영자로 지정</button>`}
       ${!self && !owner ? `<div class="btns"><button class="btn danger sm" data-kick>명부에서 내보내기</button></div>` : ''}`,
       (el, close) => {
         el.querySelector('[data-save]').onclick = async () => { const nm = el.querySelector('#mname').value.trim(); if (!nm) return toast('성함을 적어 주세요');
@@ -1036,8 +1044,8 @@ ${(d.events || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map(e =>
         if (ad) ad.onclick = async () => {
           const on = ad.dataset.adm === '1';
           if (!on && adminCount <= 1) return toast('관리자가 한 명은 있어야 합니다');
-          if (!(await confirmBox(on ? `${m.name} 장로님을 관리자로 지정할까요?` : `${m.name} 장로님의 관리자 권한을 해제할까요?`, on ? '지정' : '해제'))) return;
-          await S.setMember(m.id, {admin: on}); close(); toast(on ? '관리자로 지정했습니다' : '관리자에서 해제했습니다');
+          if (!(await confirmBox(on ? `${m.name} 장로님을 운영자로 지정할까요?` : `${m.name} 장로님의 운영자 권한을 해제할까요?`, on ? '지정' : '해제'))) return;
+          await S.setMember(m.id, {admin: on}); close(); toast(on ? '운영자로 지정했습니다' : '운영자에서 해제했습니다');
           if (self && !on) { me = await S.refreshMe(); go('#home'); } else viewAdmin('members');
         };
         const k = el.querySelector('[data-kick]');

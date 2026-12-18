@@ -8,7 +8,8 @@ service cloud.firestore {
       function isOwner() { return signedIn() && request.auth.token.email == 'reau5789@gmail.com' && request.auth.token.email_verified == true; }
       function meDoc() { return get(/databases/$(database)/documents/orgs/$(oid)/members/$(request.auth.uid)); }
       function isMember() { return signedIn() && exists(/databases/$(database)/documents/orgs/$(oid)/members/$(request.auth.uid)) && meDoc().data.status == 'approved'; }
-      function isAdmin() { return isMember() && meDoc().data.admin == true; }
+      function isAdmin() { return isMember() && meDoc().data.admin == true; }   // 운영자 이상
+      function isTop() { return isOwner() && isAdmin(); }                            // 최고관리자
       function mine() { return signedIn() && resource.data.uid == request.auth.uid; }
       function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
       function asMe() { return request.resource.data.uid == request.auth.uid && request.resource.data.name == meDoc().data.name; }
@@ -18,9 +19,10 @@ service cloud.firestore {
         allow create: if signedIn() && request.auth.uid == uid && (
                           (request.resource.data.status == 'pending' && request.resource.data.admin == false)
                        || (isOwner() && request.resource.data.status == 'approved' && request.resource.data.admin == true));
-        allow update: if isAdmin()
+        // 가입 승인·명부 수정·운영자 지정·내보내기는 최고관리자만
+        allow update: if isTop()
                       || (signedIn() && request.auth.uid == uid && onlyChanged(['name', 'type', 'phone']));
-        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow delete: if isTop() || (signedIn() && request.auth.uid == uid);
       }
 
       match /notices/{id} { allow read: if isMember(); allow write: if isAdmin(); }

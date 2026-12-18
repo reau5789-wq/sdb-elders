@@ -160,7 +160,7 @@
       /* 알림 */
       async listNotifications() {
         const m = me(); if (!m) return [];
-        return db.notifications.filter(n => n.to === '*' || n.to === m.id || (m.admin && n.to === 'admin')).map(n => ({...n, read: n.readBy.includes(m.id)}));
+        return db.notifications.filter(n => n.to === '*' || n.to === m.id || (m.admin && m.id === 'm01' && n.to === 'admin')).map(n => ({...n, read: n.readBy.includes(m.id)}));
       },
       async markNotificationsRead() { const m = me(); db.notifications.forEach(n => { if (!n.readBy.includes(m.id)) n.readBy.push(m.id); }); save(); },
       /* 백업: 모든 자료를 한 번에 꺼냅니다 */
@@ -321,7 +321,7 @@
 
       async listNotifications() {
         if (!me) return [];
-        const targets = ['*', me.id].concat(me.admin ? ['admin'] : []);
+        const targets = ['*', me.id].concat(me.admin && (me.email || '').toLowerCase() === C.ownerEmail.toLowerCase() ? ['admin'] : []);
         try {
           /* 최근 30일 알림만 읽습니다 (오래된 알림까지 매번 읽으면 무료 사용량을 넘습니다) */
           const rows = await list(col('notifications').where('createdAt', '>=', daysAgo(30)).orderBy('createdAt', 'desc').limit(200));

@@ -1,5 +1,5 @@
 /* 오프라인에서도 앱 화면이 열리도록 기본 파일을 저장합니다. 파일을 고치면 VERSION 숫자를 올려 주세요. */
-const VERSION = 'sdb-v1.9.1';
+const VERSION = 'sdb-v1.9.2';
 const FILES = ['./', './index.html', './css/app.css', './js/config.js', './js/churches.js', './js/store.js', './js/app.js',
   './manifest.json', './privacy.html', './install.html', './icons/logo.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
@@ -10,6 +10,6 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
+  e.respondWith(fetch(e.request, {cache: 'no-cache'}).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
     .catch(() => caches.match(e.request)));
 });

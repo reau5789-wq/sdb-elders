@@ -118,7 +118,7 @@ h2.sec a,h2.sec button{font-size:.82em;font-weight:500;color:var(--ink-3);backgr
 .field{margin-bottom:14px}
 .field>label{display:block;font-weight:600;font-size:.88em;margin-bottom:6px;color:var(--ink-2)}
 .field>label em{color:var(--bad);font-style:normal;margin-left:2px}
-.input,select.input,textarea.input{width:100%;min-height:52px;border:1.5px solid #d5dbe3;border-radius:11px;background:#fff;padding:12px 14px;outline:none}
+.input,select.input,textarea.input{width:100%;font-size:max(16px,1em);min-height:52px;border:1.5px solid #d5dbe3;border-radius:11px;background:#fff;padding:12px 14px;outline:none}
 textarea.input{min-height:110px;resize:vertical}
 .input:focus{border-color:var(--navy)}
 .hint{font-size:.78em;color:var(--ink-3);margin-top:5px}

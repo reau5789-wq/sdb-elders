@@ -315,7 +315,12 @@
   async function doLogin(kind, btn) {
     busy(btn, true, '로그인 중…');
     try { me = await S.socialSignIn(kind); if (me) await route(); else viewSignup(); }
-    catch (e) { toast(authMsg(e)); console.error(e); busy(btn, false); }
+    catch (e) {
+      console.error(e); busy(btn, false);
+      const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+      const quiet = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code);
+      toast(ios && !quiet ? '아이폰에서 이 로그인이 막혔습니다. 아래 이메일로 로그인하시거나, Safari(사파리)에서 앱 주소를 열어 로그인해 주세요.' : authMsg(e));
+    }
   }
   function viewSignup() {
     $app.innerHTML = frame({title: '가입 신청', sub: C.appName, back: true, noTabs: true, body: `

@@ -4,7 +4,7 @@
 window.APP_CONFIG = {
   appName: '서울동북노회장로회',
   fullName: '대한예수교장로회 서울동북노회 장로회',
-  version: '1.9.0',
+  version: '1.9.1',
   copyright: 'ⓒ2026 Barista of Soul, All Rights Reserved.',
 
   /* 'demo' = 이 휴대폰(브라우저) 안에서만 저장되는 체험 모드

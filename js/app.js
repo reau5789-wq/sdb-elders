@@ -132,7 +132,7 @@
   let installEvt = null, justInstalled = false;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
   window.addEventListener('appinstalled', () => { justInstalled = true; installEvt = null; });
-  /* 휴대폰 바탕화면에 앱 놓기: 휴대폰이 허락하면 버튼 한 번으로 설치 창을 띄우고, 아니면 짧은 설치 안내로 갑니다 */
+  /* 앱 설치: 휴대폰이 허락하면 버튼 한 번으로 설치 창을 띄우고, 아니면 짧은 설치 안내로 갑니다 */
   document.addEventListener('click', async e => {
     if (!e.target.closest('[data-putapp]')) return;
     if (!installEvt) { location.href = 'install.html'; return; }
@@ -152,7 +152,7 @@
         <p>이 인터넷 화면은 닫으시고, 휴대폰 바탕화면의 ${appIcon}을 눌러 앱으로 여세요.${IS_IOS ? '' : ' 로그인은 그대로 되어 있습니다.'}</p>
         ${IS_IOS ? '' : `<div class="note small">크롬 오른쪽 위 <b>⋮</b> 메뉴에 <b>'앱에서 열기'</b>가 보이면 그것을 눌러도 바로 앱으로 넘어갑니다.</div>`}`;
     else if (installEvt) main = `<p>아래 버튼을 누르고 <b>[설치]</b>를 누르시면 휴대폰에 앱이 생깁니다.</p>
-        <button class="btn" data-install>📲 휴대폰 바탕화면에 앱 놓기</button>
+        <button class="btn" data-install>📲 앱 설치</button>
         <p class="small muted" style="margin-top:10px">설치가 끝나면 바탕화면의 ${appIcon}을 눌러 여세요. 로그인은 그대로 되어 있습니다.</p>`;
     else if (IS_IOS) main = `<ol class="steps">
           <li>꼭 <b>사파리(Safari)</b>에서 이 화면을 엽니다.</li>
@@ -160,7 +160,7 @@
           <li><b>홈 화면에 추가</b> → 오른쪽 위 <b>추가</b>를 누릅니다.</li>
           <li>바탕화면의 ${appIcon}을 눌러 열고, <b>같은 방법으로 한 번 더 로그인</b>하시면 됩니다.</li></ol>`;
     else main = `<p>크롬 오른쪽 위 <b>⋮</b> 메뉴에서 <b>'홈 화면에 추가'</b> 또는 <b>'앱 설치'</b>를 누르세요. (삼성 인터넷은 아래쪽 <b>≡</b> → <b>현재 페이지 추가 › 홈 화면</b>)</p>
-        <button class="btn line" data-putapp>휴대폰 바탕화면에 앱 놓기</button>`;
+        <button class="btn line" data-putapp>앱 설치</button>`;
     $app.innerHTML = `
       <div class="welcome">
         <div style="font-size:44px;line-height:1;text-align:center">🎉</div>
@@ -258,7 +258,7 @@
             <div style="border-top:1px solid var(--line);margin:18px 0 14px"></div>
             <button class="btn line sm" style="width:100%" data-signup>가입 신청 화면 보기</button>`}
         </div>
-        ${window.matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : `<div class="btns"><button class="btn line" data-putapp>📲 휴대폰 바탕화면에 앱 놓기</button></div>`}
+        ${window.matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : `<div class="btns"><button class="btn line" data-putapp>📲 앱 설치</button></div>`}
         <div class="foot">${esc(C.fullName)}<br>${esc(C.copyright)}</div>
       </div>`;
     const lf = $app.querySelector('#lf');
@@ -810,7 +810,7 @@
         <a class="row" href="#files"><span class="grow"><span class="t">자료실</span><span class="s">회칙·회의록·회비 내역</span></span><span class="chev">${ic('chev', 18)}</span></a>
         <a class="row" href="#churches"><span class="grow"><span class="t">노회 소속교회</span><span class="s">${CH.length}개 교회 · 전화·길찾기</span></span><span class="chev">${ic('chev', 18)}</span></a>
         <a class="row" href="#youtube"><span class="ytico">${ic('play', 30)}</span><span class="grow"><span class="t">유튜브 설교</span><span class="s">서울동북노회 목사님들의 설교 말씀</span></span><span class="chev">${ic('chev', 18)}</span></a>
-        ${isStandalone() ? '' : `<button class="row" data-putapp><span class="grow"><span class="t">휴대폰 바탕화면에 앱 놓기</span></span><span class="chev">${ic('chev', 18)}</span></button>`}
+        ${isStandalone() ? '' : `<button class="row" data-putapp><span class="grow"><span class="t">앱 설치</span></span><span class="chev">${ic('chev', 18)}</span></button>`}
         <button class="row" data-invite><span class="grow"><span class="t">앱 설치 안내 공유</span><span class="s">다른 장로님께 설치 방법 보내기</span></span><span class="chev">${ic('share', 18)}</span></button>
         ${me.admin ? `<a class="row" href="#admin"><span class="grow"><span class="t">${roleName(me)} 화면</span><span class="s">${isTop() ? '가입 승인 · 운영자 지정 · 등록' : '공지 · 일정 · 자료 등록'}</span></span><span class="chev">${ic('chev', 18)}</span></a>` : ''}
       </div>
